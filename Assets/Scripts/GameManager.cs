@@ -7,26 +7,28 @@ public class GameManager : MonoBehaviour
     public int width = 50;
     public int height = 30;
     public float updateTime = 0.1f;
-    public GameObject cellPrefab;
 
     private bool[,] grid;
     private bool[,] nextGrid;
-    private GameObject[,] cellObjects;
     private float timer;
     private bool isPaused = false;
+    private Texture2D texture;
+    private Color32[] pixels;
+
+    private static readonly Color32 AliveColor = new Color32(0, 0, 0, 255);
+    private static readonly Color32 DeadColor = new Color32(255, 255, 255, 255);
 
     void Start()
     {
         grid = new bool[width, height];
         nextGrid = new bool[width, height];
-        cellObjects = new GameObject[width, height];
 
         InputManager.Instance.OnPause += TogglePause;
         InputManager.Instance.OnRestart += RestartSimulation;
         InputManager.Instance.OnClear += ClearSimulation;
         InputManager.Instance.OnToggleCell += ToggleCellInput;
 
-        GenerateGrid();
+        BuildTexture();
         RandomizeGrid();
     }
 
@@ -52,7 +54,7 @@ public class GameManager : MonoBehaviour
     void ToggleCellInput()
     {
         // Si hay mouse disponible (PC), usar clic real
-        if (Mouse.current != null && Mouse.current.delta.ReadValue() != Vector2.zero)
+        if (Mouse.current != null)
         {
             HandleMouseClick();
             return;
@@ -60,14 +62,7 @@ public class GameManager : MonoBehaviour
 
         // Si no hay mouse, usar el centro de la cámara
         Vector3 camPos = Camera.main.transform.position;
-        int x = Mathf.RoundToInt(camPos.x);
-        int y = Mathf.RoundToInt(camPos.y);
-
-        if (x < 0 || x >= width || y < 0 || y >= height)
-            return;
-
-        grid[x, y] = !grid[x, y];
-        UpdateVisuals();
+        ToggleCellAtWorld(camPos);
     }
 
 
@@ -85,17 +80,24 @@ public class GameManager : MonoBehaviour
         timer = 0f;
     }
 
-    void GenerateGrid()
+    void BuildTexture()
     {
-        for (int x = 0; x < width; x++)
-        {
-            for (int y = 0; y < height; y++)
-            {
-                GameObject cell = Instantiate(cellPrefab, new Vector3(x, y, 0), Quaternion.identity);
-                cell.transform.parent = transform;
-                cellObjects[x, y] = cell;
-            }
-        }
+        texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        texture.filterMode = FilterMode.Point;
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        pixels = new Color32[width * height];
+
+        Sprite sprite = Sprite.Create(
+            texture,
+            new Rect(0, 0, width, height),
+            Vector2.zero,
+            1f);
+
+        SpriteRenderer rend = GetComponent<SpriteRenderer>();
+        if (rend == null) rend = gameObject.AddComponent<SpriteRenderer>();
+
+        rend.sprite = sprite;
     }
 
     public void ClearGrid()
@@ -170,8 +172,13 @@ public class GameManager : MonoBehaviour
     void HandleMouseClick()
     {
         Vector3 worldPos = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
-        int x = Mathf.RoundToInt(worldPos.x);
-        int y = Mathf.RoundToInt(worldPos.y);
+        ToggleCellAtWorld(worldPos);
+    }
+
+    void ToggleCellAtWorld(Vector3 worldPos)
+    {
+        int x = Mathf.FloorToInt(worldPos.x);
+        int y = Mathf.FloorToInt(worldPos.y);
 
         if (x < 0 || x >= width || y < 0 || y >= height)
             return;
@@ -184,13 +191,16 @@ public class GameManager : MonoBehaviour
 
     void UpdateVisuals()
     {
-        for (int x = 0; x < width; x++)
+        for (int y = 0; y < height; y++)
         {
-            for (int y = 0; y < height; y++)
+            int row = y * width;
+            for (int x = 0; x < width; x++)
             {
-                var rend = cellObjects[x, y].GetComponent<SpriteRenderer>();
-                rend.color = grid[x, y] ? Color.black : Color.white;
+                pixels[row + x] = grid[x, y] ? AliveColor : DeadColor;
             }
         }
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
     }
 }

@@ -4,10 +4,10 @@ using UnityEngine.InputSystem;
 public class CameraManager : MonoBehaviour
 {
     [Header("Movimiento")]
-    public float moveSpeed = 10f;
+    public float moveSpeed = 100f;
 
     [Header("Zoom")]
-    public float zoomSpeed = 5f;
+    public float zoomSpeed = 100f;
     public float minZoom = 2f;
     public float maxZoom = 30f;
 
